@@ -1,6 +1,7 @@
 """Shared command line handling for mif2md, mif2adoc and mif2rtf."""
 import argparse
 import filecmp
+import json
 import os
 import re
 import shutil
@@ -57,6 +58,9 @@ def arguments(prog, description, ext, extra=None):
     p.add_argument('-r', '--recursive', action='store_true',
                    help='with a folder as input, also convert the MIF files in its subfolders '
                         '(and repeat the subfolders in the output folder)')
+    p.add_argument('--config', metavar='FILE',
+                   help='JSON file with options (and tags) for every run, so that they need not '
+                        'be typed each time; options given here win (see README)')
     p.add_argument('--map', metavar='FILE', help='JSON file mapping paragraph and character '
                    'tags to roles (see README)')
     p.add_argument('--image-dir', metavar='DIR', default='images',
@@ -76,7 +80,81 @@ def arguments(prog, description, ext, extra=None):
     p.add_argument('--version', action='version', version=f'%(prog)s {__version__}')
     if extra:
         extra(p)
-    return p.parse_intermixed_args()  # options may also come between input and output
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument('--config')
+    config = pre.parse_known_args()[0].config
+    if config:
+        try:
+            p.set_defaults(**read_config(config, p))
+        except (OSError, ValueError) as e:
+            p.exit(2, f'{prog}: error: {e}\n')
+    args = p.parse_intermixed_args()  # options may also come between input and output
+    if config and args.map and os.path.abspath(args.map) != os.path.abspath(config) \
+            and _config_has_tags(config):
+        warn(f'the tags in {config} are not used: --map {args.map} is given')
+    return args
+
+
+CONFIG_KEYS = {'options', 'paragraphs', 'characters'}
+NOT_IN_CONFIG = {'help', 'version', 'config', 'input', 'output'}
+PATH_OPTIONS = {'map', 'order'}   # relative to the config file's folder
+
+
+def _config_has_tags(path):
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    return bool(data.get('paragraphs') or data.get('characters'))
+
+
+def read_config(path, parser):
+    """The option values of the config file `path`, as defaults for `parser`:
+
+    {"options": {"soft-breaks": true, "caption-numbers": "simple", "map": "tags.json"},
+     "paragraphs": {...}, "characters": {...}}
+
+    Options are named as on the command line, without the dashes in front. Tags
+    ("paragraphs", "characters", as in a --map file) make the file its own map file.
+    Raises ValueError for anything the tool does not know."""
+    with open(path, encoding='utf-8-sig') as f:
+        try:
+            data = json.load(f)
+        except json.JSONDecodeError as e:
+            raise ValueError(f'{path}: not valid JSON: {e}') from None
+    if not isinstance(data, dict) or not isinstance(data.get('options', {}), dict):
+        raise ValueError(f'{path}: expected an object with an "options" object')
+    unknown = set(data) - CONFIG_KEYS
+    if unknown:
+        raise ValueError(f'{path}: unknown section {sorted(unknown)[0]!r} '
+                         f'(known: {", ".join(sorted(CONFIG_KEYS))})')
+    actions = {a.dest: a for a in parser._actions if a.option_strings and a.dest not in NOT_IN_CONFIG}
+    base = os.path.dirname(os.path.abspath(path))
+    values, shown = {}, []
+    for key, value in data.get('options', {}).items():
+        dest = key.lstrip('-').replace('-', '_')
+        action = actions.get(dest)
+        if action is None:
+            raise ValueError(f'{path}: {key!r} is no option of {parser.prog} (known: '
+                             + ', '.join(sorted(a.option_strings[-1].lstrip('-') for a in actions.values()))
+                             + ')')
+        if isinstance(action, argparse._StoreTrueAction):
+            if not isinstance(value, bool):
+                raise ValueError(f'{path}: {key!r} must be true or false')
+        elif not isinstance(value, str):
+            raise ValueError(f'{path}: {key!r} must be a text in quotes')
+        elif action.choices and value not in action.choices:
+            raise ValueError(f'{path}: {key!r} must be one of: ' + ', '.join(action.choices))
+        elif dest in PATH_OPTIONS:
+            value = os.path.join(base, value)
+        values[dest] = value
+        if value is not False:
+            shown.append(key.lstrip('-') if value is True else f'{key.lstrip("-")} {data["options"][key]}')
+    if data.get('paragraphs') or data.get('characters'):
+        if 'map' in values:
+            raise ValueError(f'{path}: give the tags either in the file or with "map", not both')
+        values['map'] = path
+        shown.append('tags')
+    print(f'settings from {path}: {", ".join(shown) or "none"}', file=sys.stderr)
+    return values
 
 
 def run(args, ext, make_writer, style_file=None):

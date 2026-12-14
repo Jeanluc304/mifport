@@ -1804,6 +1804,29 @@ class RtfTest(unittest.TestCase):
         self.assertTrue(any("'Pages'" in w for w in md_warnings))
         self.assertIn('Text with {\\field{\\*\\fldinst{ NUMPAGES }}', out)
 
+    def test_without_heading_numbers(self):
+        doc = m.Document(blocks=[m.Heading(1, [m.Text('Intro')], tag='Heading1', number='2.1 ')])
+        self.assertIn('2.1 Intro', RtfWriter(lambda w: None).write(doc))
+        out = RtfWriter(lambda w: None, heading_numbers=False).write(doc)
+        self.assertNotIn('2.1', out)
+        self.assertRegex(out, r'\\outlinelevel0[^\n]* Intro\\par')
+
+    def test_soft_breaks_join_the_text_between_headings(self):
+        def p(text, **kw):
+            return m.Paragraph([m.Text(text)], 'Body', **kw)
+        doc = m.Document(blocks=[
+            m.Heading(1, [m.Text('One')], tag='Heading1'), p('a'), p('b'), p('c'),
+            m.ListBlock(False, [[p('item')]]), p('d'), p('Figure 1', caption=True), p('e'),
+            m.ImageBlock(m.Image(None, 'x.png')), p('f'), p('g'),
+            m.Heading(1, [m.Text('Two')], tag='Heading1'), p('h')])
+        joined = m.join_paragraphs(doc)
+        texts = [m.plain(b.inlines) for b in joined.blocks if isinstance(b, m.Paragraph)]
+        self.assertEqual(texts, ['a  b  c', 'd', 'Figure 1', 'e', 'f  g', 'h'])
+        self.assertEqual(len(doc.blocks), 13)                  # the original is unchanged
+        out = RtfWriter(lambda w: None, soft_breaks=True).write(doc)
+        self.assertIn('a\\line \\line b\\line \\line c\\par', out.replace('}{', ''))
+        self.assertEqual(out.count('\\par\n'), RtfWriter(lambda w: None).write(doc).count('\\par\n') - 3)
+
     def test_missing_and_unsupported_graphics_become_placeholders(self):
         img = m.Image(None, 'Graphics/missing.png')
         svg = m.Image(os.path.join(SAMPLE, 'make_sample.py'), 'drawing.svg')
@@ -1812,6 +1835,64 @@ class RtfTest(unittest.TestCase):
         self.assertIn('[missing.png]', out)
         self.assertNotIn('\\pict', out)
         self.assertEqual(len(warnings), 2)
+
+
+class ConfigTest(unittest.TestCase):
+    """--config: options (and tags) from a JSON file."""
+
+    def run_with(self, tmp, config, *args, script='mif2rtf.py'):
+        path = os.path.join(tmp, 'settings.json')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(config if isinstance(config, str) else json.dumps(config))
+        src = write_mif(tmp, tagged("<PgfTag `Heading1'> <PgfNumString `2.1 '>", "<String `Intro'>")
+                        + tagged("<PgfTag `Body'>", "<String `one'>")
+                        + tagged("<PgfTag `Note'>", "<String `two'>")
+                        + tagged("<PgfTag `Body'>", "<String `three'>"))
+        out = os.path.join(tmp, 'x.rtf')
+        p = run_cli(script, '--config', path, src, out, *args)
+        text = ''
+        if os.path.exists(out):
+            with open(out, encoding='utf-8') as f:
+                text = f.read()
+        return p, text
+
+    def test_options_and_tags_from_the_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p, out = self.run_with(tmp, {'options': {'soft-breaks': True, 'no-heading-numbers': True},
+                                         'paragraphs': {'Note': 'skip'}})
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn('settings.json: soft-breaks, no-heading-numbers, tags', p.stderr)
+            self.assertNotIn('2.1', out)
+            self.assertNotIn('two', out)                       # the tags of the file are used
+            self.assertIn('one\\line \\line three', out.replace('}{', ''))
+
+    def test_command_line_wins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p, out = self.run_with(tmp, {'options': {'caption-numbers': 'simple'}},
+                                   '--caption-numbers', 'chapter', '--dump')
+            self.assertEqual(p.returncode, 0, p.stderr)
+            tags = os.path.join(tmp, 'tags.json')
+            with open(tags, 'w') as f:
+                json.dump({'paragraphs': {'Note': 'skip'}}, f)
+            p, out = self.run_with(tmp, {'options': {'map': 'tags.json'}})  # next to the file
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertNotIn('two', out)
+
+    def test_mistakes_are_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for config, message in (
+                    ({'options': {'soft-brakes': True}}, "'soft-brakes' is no option of mif2rtf"),
+                    ({'options': {'soft-breaks': 'yes'}}, "'soft-breaks' must be true or false"),
+                    ({'options': {'caption-numbers': 'none'}}, "must be one of: chapter, simple"),
+                    ({'option': {}}, "unknown section 'option'"),
+                    ('{"options": ', 'not valid JSON'),
+                    ({'options': {'map': 'a.json'}, 'paragraphs': {'X': 'skip'}}, 'not both')):
+                p, _ = self.run_with(tmp, config)
+                self.assertEqual(p.returncode, 2, config)
+                self.assertIn(message, p.stderr)
+                self.assertNotIn('Traceback', p.stderr)
+            p, _ = self.run_with(tmp, {'options': {'soft-breaks': True}}, script='mif2md.py')
+            self.assertIn("'soft-breaks' is no option of mif2md", p.stderr)
 
 
 class CombineTest(unittest.TestCase):
