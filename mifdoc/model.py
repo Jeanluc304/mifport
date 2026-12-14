@@ -497,26 +497,82 @@ def simple_caption_numbers(doc):
     return doc
 
 
+def counter_text(n, style):
+    """The number n in a list counter style: 3, c, C, iii, III."""
+    if style in ('lower-alpha', 'upper-alpha'):
+        text = ''
+        while n > 0:
+            n, r = divmod(n - 1, 26)
+            text = chr(ord('a') + r) + text
+        return text.upper() if style == 'upper-alpha' else text
+    if style in ('lower-roman', 'upper-roman'):
+        text = ''
+        for value, letters in ((1000, 'm'), (900, 'cm'), (500, 'd'), (400, 'cd'), (100, 'c'),
+                               (90, 'xc'), (50, 'l'), (40, 'xl'), (10, 'x'), (9, 'ix'),
+                               (5, 'v'), (4, 'iv'), (1, 'i')):
+            while n >= value:
+                text, n = text + letters, n - value
+        return text.upper() if style == 'upper-roman' else text
+    return str(n)
+
+
+INDENT = '\N{NO-BREAK SPACE}' * 4   # per list level; kept by importers that drop tabs
+
+
+def list_as_lines(lst, depth=0):
+    """The inlines of a list written as text lines (\u2022 item, 1. item, nested items
+    indented), or None if the list holds more than paragraphs and lists."""
+    out, n = [], lst.start
+    mk = lst.marker or ListMarker(style='decimal' if lst.ordered else 'bullet')
+    for item in lst.items:
+        if mk.style == 'bullet':
+            label = mk.bullet or '\N{BULLET}'
+        else:
+            label = mk.prefix + counter_text(n, mk.style) + mk.suffix
+        n += 1
+        first = True
+        for b in item:
+            if isinstance(b, Paragraph) and not any(isinstance(i, Image) for i in b.inlines):
+                lead = INDENT * depth + (label + ' ' if first else INDENT)
+                out += ([LineBreak()] if out else []) + [Text(lead)] + b.inlines
+                first = False
+            elif isinstance(b, ListBlock):
+                lines = list_as_lines(b, depth + 1)
+                if lines is None:
+                    return None
+                out += [LineBreak()] + lines
+            else:
+                return None
+    return out
+
+
 def join_paragraphs(doc):
-    """A copy of the document in which each run of normal paragraphs (not headings,
-    captions, lists, tables, figures or code) is one paragraph, the former paragraphs
-    separated by an empty line (two line breaks). Importers that make one object of every
-    paragraph (Polarion) then make one of each run. The joined paragraph keeps the tag and
-    format of its first paragraph."""
+    """A copy of the document in which each run of normal paragraphs and lists (not
+    headings, captions, tables, figures or code) is one paragraph, the parts separated
+    by an empty line (two line breaks); lists become text lines with their bullets and
+    numbers as text. Importers that make one object of every paragraph (Polarion) then
+    make one of each run. The joined paragraph keeps the tag and format of its first
+    paragraph; one that starts with a list gets the body format."""
     import copy
     doc = copy.deepcopy(doc)
 
-    def text_only(b):
-        return (isinstance(b, Paragraph) and not b.caption
-                and not any(isinstance(i, Image) for i in b.inlines))
+    def as_text(b):
+        """The block as a paragraph that can be joined, or None."""
+        if isinstance(b, Paragraph) and not b.caption and not any(isinstance(i, Image) for i in b.inlines):
+            return b
+        if isinstance(b, ListBlock):
+            lines = list_as_lines(b)
+            if lines:  # in the body format (Normal), not with the list's indents
+                return Paragraph(lines)
+        return None
 
     out, joining = [], False
     for b in doc.blocks:
-        if text_only(b) and joining:
-            out[-1].inlines += [LineBreak(), LineBreak()] + b.inlines
+        text = as_text(b)
+        if text is not None and joining:
+            out[-1].inlines += [LineBreak(), LineBreak()] + text.inlines
             continue
-        joining = text_only(b)
-        out.append(b)
+        joining = text is not None
+        out.append(text if text is not None else b)
     doc.blocks = out
     return doc
-

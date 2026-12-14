@@ -1821,11 +1821,26 @@ class RtfTest(unittest.TestCase):
             m.Heading(1, [m.Text('Two')], tag='Heading1'), p('h')])
         joined = m.join_paragraphs(doc)
         texts = [m.plain(b.inlines) for b in joined.blocks if isinstance(b, m.Paragraph)]
-        self.assertEqual(texts, ['a  b  c', 'd', 'Figure 1', 'e', 'f  g', 'h'])
+        self.assertEqual(texts, ['a  b  c  \N{BULLET} item  d', 'Figure 1', 'e', 'f  g', 'h'])
         self.assertEqual(len(doc.blocks), 13)                  # the original is unchanged
         out = RtfWriter(lambda w: None, soft_breaks=True).write(doc)
-        self.assertIn('a\\line \\line b\\line \\line c\\par', out.replace('}{', ''))
-        self.assertEqual(out.count('\\par\n'), RtfWriter(lambda w: None).write(doc).count('\\par\n') - 3)
+        self.assertIn('a\\line \\line b\\line \\line c\\line \\line \\u8226', out.replace('}{', ''))
+        self.assertNotIn('\\ls', out)                          # no Word list left
+        self.assertEqual(out.count('\\par\n'), RtfWriter(lambda w: None).write(doc).count('\\par\n') - 5)
+
+    def test_soft_breaks_write_lists_as_lines(self):
+        def p(text):
+            return m.Paragraph([m.Text(text)], 'Numbered')
+        inner = m.ListBlock(False, [[p('x')], [p('y')]], marker=m.ListMarker('bullet', bullet='-'))
+        outer = m.ListBlock(True, [[p('one'), p('more'), inner], [p('two')]], start=3,
+                            marker=m.ListMarker('lower-alpha', '(', ')'))
+        lines = m.plain(m.join_paragraphs(m.Document(blocks=[outer])).blocks[0].inlines)
+        nb = '\N{NO-BREAK SPACE}' * 4
+        self.assertEqual(lines.split(' ', 0)[0], f'(c) one {nb}more {nb}- x {nb}- y (d) two')
+        table = m.Table([100], [m.Row('body', [m.Cell([p('t')])])])
+        with_table = m.ListBlock(False, [[p('a'), table]])
+        joined = m.join_paragraphs(m.Document(blocks=[m.Paragraph([m.Text('b')]), with_table]))
+        self.assertIsInstance(joined.blocks[1], m.ListBlock)   # kept as a Word list
 
     def test_missing_and_unsupported_graphics_become_placeholders(self):
         img = m.Image(None, 'Graphics/missing.png')

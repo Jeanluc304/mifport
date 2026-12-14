@@ -6,6 +6,13 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `mif2rtf --soft-breaks` also joins lists into the text around them: each item becomes a
+  line with its bullet or number as text, so that a Polarion import makes no object of
+  each item. Lists that hold tables, pictures or code stay Word lists, as do lists in
+  table cells.
+
 ## [0.10.0] - 2026-12-14
 
 ### Added
