@@ -6,6 +6,17 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `mif2rtf --soft-break-lists`: write each list as one paragraph of lines, its bullets
+  and numbers as text; with `--soft-breaks`, joined with the text around it.
+
+### Changed
+
+- `mif2rtf --soft-breaks` joins only the normal paragraphs again; lists are turned into
+  lines only with `--soft-break-lists`. The joined parts are separated by one line break
+  instead of an empty line.
+
 ## [0.10.1] - 2026-12-14
 
 ### Changed
