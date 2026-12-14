@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-14
+
 ### Added
 
 - `mif2rtf --no-heading-numbers`: leave out FrameMaker's heading numbers, for tools that
@@ -206,7 +208,8 @@ First release.
 - Documentation for maintainers (`docs/`), a generated sample document with expected
   outputs, and tests.
 
-[Unreleased]: https://github.com/Jeanluc304/mifport/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/Jeanluc304/mifport/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/Jeanluc304/mifport/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Jeanluc304/mifport/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/Jeanluc304/mifport/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Jeanluc304/mifport/compare/v0.7.0...v0.8.0
