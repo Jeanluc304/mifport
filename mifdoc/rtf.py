@@ -117,17 +117,25 @@ CAPTION = '\0caption'   # the key of Word's built-in Caption style among the par
 
 
 class RtfWriter:
-    def __init__(self, warn=print, caption_numbers='chapter'):
+    def __init__(self, warn=print, caption_numbers='chapter', heading_numbers=True,
+                 soft_breaks=False):
         """`caption_numbers`: 'chapter' keeps FrameMaker's numbers of figures and tables as
-        text; 'simple' counts them through the document as Word fields (Figure 7)."""
+        text; 'simple' counts them through the document as Word fields (Figure 7).
+        `heading_numbers`: write FrameMaker's heading numbers ("2.1 "). `soft_breaks`: join
+        the normal paragraphs between headings, lists, tables and figures into one, with
+        an empty line between them (see model.join_paragraphs)."""
         self.warn = warn
         self.caption_numbers = caption_numbers
+        self.heading_numbers = heading_numbers
+        self.soft_breaks = soft_breaks
 
     # ---------- document ----------
 
     def write(self, doc):
         if self.caption_numbers == 'simple':
             doc = m.simple_caption_numbers(doc)
+        if self.soft_breaks:
+            doc = m.join_paragraphs(doc)
         self.doc = doc
         self.caption_tag = None  # the tag whose format defines the Caption style
         self.fonts = [DEFAULT_FONT]
@@ -415,7 +423,7 @@ class RtfWriter:
         marks = [self.bookmark(a) for a in h.anchors] + ([self.bookmark(h.id)] if h.id else [])
         start = ''.join(r'{\*\bkmkstart %s}' % b for b in marks)
         end = ''.join(r'{\*\bkmkend %s}' % b for b in marks)
-        number = esc(h.number) if h.number else ''
+        number = esc(h.number) if h.number and self.heading_numbers else ''
         grow = any(isinstance(i, m.Image) for i in h.inlines)
         return (self.pard(h.tag, extra, level=h.level, grow=grow, local=h.local) + number + start
                 + self.inlines(h.inlines) + end + '\\par\n')

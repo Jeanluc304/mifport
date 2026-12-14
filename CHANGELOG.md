@@ -6,6 +6,16 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `mif2rtf --no-heading-numbers`: leave out FrameMaker's heading numbers, for tools that
+  number headings themselves.
+- `--config FILE`: options (and tags) from a JSON settings file, so that they need not
+  be typed each time; options on the command line win.
+- `mif2rtf --soft-breaks`: join the normal paragraphs between headings, lists, tables and
+  figures into one paragraph, with an empty line between them, for importers that make
+  one object of every paragraph (Polarion).
+
 ## [0.9.0] - 2026-11-19
 
 ### Added

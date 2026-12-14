@@ -495,3 +495,28 @@ def simple_caption_numbers(doc):
     captions(doc.blocks)
     refs(doc.blocks)
     return doc
+
+
+def join_paragraphs(doc):
+    """A copy of the document in which each run of normal paragraphs (not headings,
+    captions, lists, tables, figures or code) is one paragraph, the former paragraphs
+    separated by an empty line (two line breaks). Importers that make one object of every
+    paragraph (Polarion) then make one of each run. The joined paragraph keeps the tag and
+    format of its first paragraph."""
+    import copy
+    doc = copy.deepcopy(doc)
+
+    def text_only(b):
+        return (isinstance(b, Paragraph) and not b.caption
+                and not any(isinstance(i, Image) for i in b.inlines))
+
+    out, joining = [], False
+    for b in doc.blocks:
+        if text_only(b) and joining:
+            out[-1].inlines += [LineBreak(), LineBreak()] + b.inlines
+            continue
+        joining = text_only(b)
+        out.append(b)
+    doc.blocks = out
+    return doc
+

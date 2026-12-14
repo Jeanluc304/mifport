@@ -92,9 +92,12 @@ converted on their own. To get one RTF file for the whole folder, see
 | `--flavor gfm` | (mif2md) GitHub Flavored Markdown |
 | `--caption-numbers simple` | (mif2rtf) Number figures and tables through the document (Figure 7) instead of as in FrameMaker (Figure 2-3); see [Captions](#captions) |
 | `--no-headers` | (mif2rtf) Leave out the headers and footers of the master pages |
+| `--no-heading-numbers` | (mif2rtf) Leave out FrameMaker's heading numbers ("2.1 "), for tools that number headings themselves |
+| `--soft-breaks` | (mif2rtf) Join the normal paragraphs between headings, lists, tables and figures into one paragraph; see [Fewer paragraphs for importers](#fewer-paragraphs-for-importers) |
 | `--combine` | (mif2rtf) With a folder as input, write all its MIF files into one RTF file; see [One RTF for several MIF files](#one-rtf-for-several-mif-files) |
 | `--order FILE` | (mif2rtf, with `--combine`) The order of the files, one name per line |
 | `-r`, `--recursive` | With a folder as input, also convert the MIF files in its subfolders |
+| `--config FILE` | Options (and tags) from a file, see [Settings in a file](#settings-in-a-file) |
 | `--map FILE` | Tag mapping file, see [Paragraph roles](#paragraph-roles) |
 | `--extract-eps` | Also write the EPS version of graphics stored in the MIF file, see [Graphics](#graphics-stored-in-the-mif-file) |
 | `--list-tags` | List the paragraph tags in the document with the role each one gets, then stop |
@@ -103,6 +106,37 @@ converted on their own. To get one RTF file for the whole folder, see
 | `--image-dir DIR` | Folder for copied graphics, relative to the output file (default `images`); not for RTF, which embeds its graphics |
 | `--no-copy-images` | Link graphics where they are instead of copying them (not for RTF) |
 | `--version` | Print the version |
+
+### Settings in a file
+
+Options used for every run can go into a JSON file, given with `--config`, so that they
+need not be typed each time:
+
+```json
+{
+  "options": {
+    "soft-breaks": true,
+    "no-heading-numbers": true,
+    "caption-numbers": "simple",
+    "combine": true
+  },
+  "paragraphs": {"Sub7": "heading7"},
+  "characters": {"Hervorhebung": "italic"}
+}
+```
+
+```
+python3 mif2rtf.py --config polarion.json chapters/ book.rtf
+```
+
+Options are named as on the command line, without the dashes in front: `true` or `false`
+for switches, a text in quotes for the others. `map` and `order` are file names relative
+to the settings file. The tags (`paragraphs`, `characters`) are optional and work as in a
+[mapping file](#paragraph-roles); a separate mapping file can be named with `"map"`
+instead. The tool prints which settings it took from the file. Options given on the
+command line win over those in the file. A name the tool does not know, or a wrong value,
+stops it with an error; options of one tool are not known to the others (`soft-breaks` is
+only an option of mif2rtf), so use one settings file per tool.
 
 ### Markdown to PDF with pandoc
 
@@ -217,6 +251,21 @@ counter. The numbers become Word `SEQ` fields, and cross-references to a figure 
 get the new number in their text. Counting is per MIF file, so chapters in separate files
 each start at 1 (unless they are combined into one RTF, see below), and a number typed as
 plain text ("see Figure 2-3" without a cross-reference) stays unchanged.
+
+#### Fewer paragraphs for importers
+
+Some importers make one object of every paragraph; Polarion's Word import, for example,
+makes a new block of each one. With `--soft-breaks`, each run of normal paragraphs –
+everything between two headings, lists, tables, figures, captions or code blocks – becomes
+one paragraph, the former paragraphs separated by an empty line (two line breaks,
+Shift+Enter in Word), so it still reads as before. The joined paragraph has the format of
+its first paragraph; a differently formatted paragraph inside the run (a note, say) takes
+that format too.
+
+`--no-heading-numbers` leaves out the numbers FrameMaker put in front of headings
+("2.1 "), for tools that number headings themselves, such as Polarion documents. Word
+does not number the headings by itself: the styles are FrameMaker's, without Word list
+numbering.
 
 #### Without headers and footers
 
