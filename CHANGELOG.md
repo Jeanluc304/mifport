@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-14
+
 ### Added
 
 - `mif2rtf --soft-break-lists`: write each list as one paragraph of lines, its bullets
@@ -228,7 +230,8 @@ First release.
 - Documentation for maintainers (`docs/`), a generated sample document with expected
   outputs, and tests.
 
-[Unreleased]: https://github.com/Jeanluc304/mifport/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/Jeanluc304/mifport/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/Jeanluc304/mifport/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/Jeanluc304/mifport/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Jeanluc304/mifport/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Jeanluc304/mifport/compare/v0.8.1...v0.9.0
