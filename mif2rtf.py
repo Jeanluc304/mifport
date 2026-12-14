@@ -13,8 +13,8 @@ def extra(p):
                    help="leave out FrameMaker's heading numbers (2.1), for tools that number "
                         'headings themselves')
     p.add_argument('--soft-breaks', action='store_true',
-                   help='join the normal paragraphs between headings, lists, tables and figures '
-                        'into one paragraph, with an empty line (line breaks) between them, '
+                   help='join the normal paragraphs and lists (as text lines) between headings, '
+                        'tables and figures into one paragraph, with an empty line between them, '
                         'for importers that make one object of every paragraph (Polarion)')
     p.add_argument('--no-headers', action='store_true',
                    help='leave out the headers and footers of the master pages')
