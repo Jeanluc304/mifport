@@ -546,33 +546,36 @@ def list_as_lines(lst, depth=0):
     return out
 
 
-def join_paragraphs(doc):
-    """A copy of the document in which each run of normal paragraphs and lists (not
-    headings, captions, tables, figures or code) is one paragraph, the parts separated
-    by an empty line (two line breaks); lists become text lines with their bullets and
-    numbers as text. Importers that make one object of every paragraph (Polarion) then
-    make one of each run. The joined paragraph keeps the tag and format of its first
-    paragraph; one that starts with a list gets the body format."""
+def join_paragraphs(doc, paragraphs=True, lists=True):
+    """A copy of the document with fewer paragraphs, for importers that make one object
+    of every paragraph (Polarion), the parts separated by line breaks.
+
+    `paragraphs`: each run of normal paragraphs (not headings, captions, tables, figures
+    or code) becomes one paragraph; it keeps the tag and format of its first paragraph.
+    `lists`: each list becomes one paragraph of text lines, with its bullets and numbers
+    as text; with `paragraphs` too, it is joined with the text around it (a run that
+    starts with a list gets the body format). Lists that hold more than paragraphs and
+    lists stay lists."""
     import copy
     doc = copy.deepcopy(doc)
 
     def as_text(b):
-        """The block as a paragraph that can be joined, or None."""
+        """(the block as a paragraph, whether it may be joined), or (None, False)."""
         if isinstance(b, Paragraph) and not b.caption and not any(isinstance(i, Image) for i in b.inlines):
-            return b
-        if isinstance(b, ListBlock):
+            return b, paragraphs
+        if isinstance(b, ListBlock) and lists:
             lines = list_as_lines(b)
             if lines:  # in the body format (Normal), not with the list's indents
-                return Paragraph(lines)
-        return None
+                return Paragraph(lines), paragraphs
+        return None, False
 
     out, joining = [], False
     for b in doc.blocks:
-        text = as_text(b)
-        if text is not None and joining:
-            out[-1].inlines += [LineBreak(), LineBreak()] + text.inlines
+        text, joinable = as_text(b)
+        if joinable and joining:
+            out[-1].inlines += [LineBreak()] + text.inlines
             continue
-        joining = text is not None
+        joining = joinable
         out.append(text if text is not None else b)
     doc.blocks = out
     return doc

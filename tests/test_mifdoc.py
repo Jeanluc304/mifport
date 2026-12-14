@@ -1819,14 +1819,22 @@ class RtfTest(unittest.TestCase):
             m.ListBlock(False, [[p('item')]]), p('d'), p('Figure 1', caption=True), p('e'),
             m.ImageBlock(m.Image(None, 'x.png')), p('f'), p('g'),
             m.Heading(1, [m.Text('Two')], tag='Heading1'), p('h')])
-        joined = m.join_paragraphs(doc)
-        texts = [m.plain(b.inlines) for b in joined.blocks if isinstance(b, m.Paragraph)]
-        self.assertEqual(texts, ['a  b  c  \N{BULLET} item  d', 'Figure 1', 'e', 'f  g', 'h'])
+        def texts(**kw):
+            joined = m.join_paragraphs(doc, **kw)
+            return [m.plain(b.inlines) if isinstance(b, m.Paragraph) else type(b).__name__
+                    for b in joined.blocks if not isinstance(b, (m.Heading, m.ImageBlock))]
+        self.assertEqual(texts(), ['a b c \N{BULLET} item d', 'Figure 1', 'e', 'f g', 'h'])
+        self.assertEqual(texts(lists=False), ['a b c', 'ListBlock', 'd', 'Figure 1', 'e', 'f g', 'h'])
+        self.assertEqual(texts(paragraphs=False), ['a', 'b', 'c', '\N{BULLET} item', 'd',
+                                                   'Figure 1', 'e', 'f', 'g', 'h'])
         self.assertEqual(len(doc.blocks), 13)                  # the original is unchanged
         out = RtfWriter(lambda w: None, soft_breaks=True).write(doc)
-        self.assertIn('a\\line \\line b\\line \\line c\\line \\line \\u8226', out.replace('}{', ''))
-        self.assertNotIn('\\ls', out)                          # no Word list left
-        self.assertEqual(out.count('\\par\n'), RtfWriter(lambda w: None).write(doc).count('\\par\n') - 5)
+        self.assertIn('a\\line b\\line c\\par', out.replace('}{', ''))
+        self.assertIn('\\ls', out)                             # the list stays a Word list
+        both = RtfWriter(lambda w: None, soft_breaks=True, soft_break_lists=True).write(doc)
+        self.assertIn('c\\line \\u8226', both.replace('}{', ''))
+        self.assertNotIn('\\ls', both)
+        self.assertEqual(both.count('\\par\n'), RtfWriter(lambda w: None).write(doc).count('\\par\n') - 5)
 
     def test_soft_breaks_write_lists_as_lines(self):
         def p(text):
@@ -1879,7 +1887,7 @@ class ConfigTest(unittest.TestCase):
             self.assertIn('settings.json: soft-breaks, no-heading-numbers, tags', p.stderr)
             self.assertNotIn('2.1', out)
             self.assertNotIn('two', out)                       # the tags of the file are used
-            self.assertIn('one\\line \\line three', out.replace('}{', ''))
+            self.assertIn('one\\line three', out.replace('}{', ''))
 
     def test_command_line_wins(self):
         with tempfile.TemporaryDirectory() as tmp:

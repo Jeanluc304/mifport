@@ -91,9 +91,10 @@ converted on their own. To get one RTF file for the whole folder, see
 | `--flavor pandoc` | (mif2md, default) Pandoc's Markdown, made for `pandoc → PDF` |
 | `--flavor gfm` | (mif2md) GitHub Flavored Markdown |
 | `--caption-numbers simple` | (mif2rtf) Number figures and tables through the document (Figure 7) instead of as in FrameMaker (Figure 2-3); see [Captions](#captions) |
+| `--soft-break-lists` | (mif2rtf) Write each list as one paragraph of lines, bullets and numbers as text; see [Fewer paragraphs for importers](#fewer-paragraphs-for-importers) |
 | `--no-headers` | (mif2rtf) Leave out the headers and footers of the master pages |
 | `--no-heading-numbers` | (mif2rtf) Leave out FrameMaker's heading numbers ("2.1 "), for tools that number headings themselves |
-| `--soft-breaks` | (mif2rtf) Join the normal paragraphs and lists between headings, tables and figures into one paragraph; see [Fewer paragraphs for importers](#fewer-paragraphs-for-importers) |
+| `--soft-breaks` | (mif2rtf) Join the normal paragraphs between headings, lists, tables and figures into one paragraph; see [Fewer paragraphs for importers](#fewer-paragraphs-for-importers) |
 | `--combine` | (mif2rtf) With a folder as input, write all its MIF files into one RTF file; see [One RTF for several MIF files](#one-rtf-for-several-mif-files) |
 | `--order FILE` | (mif2rtf, with `--combine`) The order of the files, one name per line |
 | `-r`, `--recursive` | With a folder as input, also convert the MIF files in its subfolders |
@@ -116,6 +117,7 @@ need not be typed each time:
 {
   "options": {
     "soft-breaks": true,
+    "soft-break-lists": true,
     "no-heading-numbers": true,
     "caption-numbers": "simple",
     "combine": true
@@ -255,16 +257,19 @@ plain text ("see Figure 2-3" without a cross-reference) stays unchanged.
 #### Fewer paragraphs for importers
 
 Some importers make one object of every paragraph; Polarion's Word import, for example,
-makes a new block of each one. With `--soft-breaks`, each run of normal paragraphs and
-lists – everything between two headings, tables, figures, captions or code blocks –
-becomes one paragraph, the parts separated by an empty line (two line breaks, Shift+Enter
-in Word), so it still reads as before. Lists become text lines: each item on a line of its
-own, with its bullet or number as text (`•`, `1.`, `(a)`), nested items and continuation
-paragraphs indented; Word then no longer sees them as lists. A list that holds a table,
-picture or code block stays a real list, and so do lists in table cells. The joined
-paragraph has the format of its first paragraph (the body format if it starts with a
-list); a differently formatted paragraph inside the run (a note, say) takes that format
-too.
+makes a new block of each one. Two options make fewer paragraphs, with line breaks
+(Shift+Enter in Word) where paragraphs ended:
+
+- `--soft-breaks` joins each run of normal paragraphs – everything between two headings,
+  lists, tables, figures, captions or code blocks – into one paragraph. It has the format
+  of its first paragraph; a differently formatted paragraph inside the run (a note, say)
+  takes that format too.
+- `--soft-break-lists` writes each list as one paragraph of lines: each item on a line of
+  its own, with its bullet or number as text (`•`, `1.`, `(a)`), nested items and
+  continuation paragraphs indented; Word then no longer sees it as a list. Together with
+  `--soft-breaks`, the list is joined with the text around it, so a whole section between
+  two headings can become one paragraph. A list that holds a table, picture or code block
+  stays a real list, and so do lists in table cells.
 
 `--no-heading-numbers` leaves out the numbers FrameMaker put in front of headings
 ("2.1 "), for tools that number headings themselves, such as Polarion documents. Word

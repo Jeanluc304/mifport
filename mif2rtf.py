@@ -13,9 +13,12 @@ def extra(p):
                    help="leave out FrameMaker's heading numbers (2.1), for tools that number "
                         'headings themselves')
     p.add_argument('--soft-breaks', action='store_true',
-                   help='join the normal paragraphs and lists (as text lines) between headings, '
-                        'tables and figures into one paragraph, with an empty line between them, '
-                        'for importers that make one object of every paragraph (Polarion)')
+                   help='join the normal paragraphs between headings, lists, tables and figures '
+                        'into one paragraph, with line breaks between them, for importers that '
+                        'make one object of every paragraph (Polarion)')
+    p.add_argument('--soft-break-lists', action='store_true',
+                   help='write each list as one paragraph of lines, its bullets and numbers as '
+                        'text; with --soft-breaks, joined with the text around it')
     p.add_argument('--no-headers', action='store_true',
                    help='leave out the headers and footers of the master pages')
     p.add_argument('--combine', action='store_true',
@@ -34,4 +37,5 @@ if __name__ == '__main__':
                      extra)
     run(args, '.rtf', lambda: RtfWriter(warn, args.caption_numbers,
                                         heading_numbers=not args.no_heading_numbers,
-                                        soft_breaks=args.soft_breaks))
+                                        soft_breaks=args.soft_breaks,
+                                        soft_break_lists=args.soft_break_lists))

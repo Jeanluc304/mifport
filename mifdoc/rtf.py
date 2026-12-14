@@ -118,24 +118,26 @@ CAPTION = '\0caption'   # the key of Word's built-in Caption style among the par
 
 class RtfWriter:
     def __init__(self, warn=print, caption_numbers='chapter', heading_numbers=True,
-                 soft_breaks=False):
+                 soft_breaks=False, soft_break_lists=False):
         """`caption_numbers`: 'chapter' keeps FrameMaker's numbers of figures and tables as
         text; 'simple' counts them through the document as Word fields (Figure 7).
         `heading_numbers`: write FrameMaker's heading numbers ("2.1 "). `soft_breaks`: join
         the normal paragraphs between headings, lists, tables and figures into one, with
-        an empty line between them (see model.join_paragraphs)."""
+        line breaks between them; `soft_break_lists`: write lists as one paragraph of text
+        lines (see model.join_paragraphs)."""
         self.warn = warn
         self.caption_numbers = caption_numbers
         self.heading_numbers = heading_numbers
         self.soft_breaks = soft_breaks
+        self.soft_break_lists = soft_break_lists
 
     # ---------- document ----------
 
     def write(self, doc):
         if self.caption_numbers == 'simple':
             doc = m.simple_caption_numbers(doc)
-        if self.soft_breaks:
-            doc = m.join_paragraphs(doc)
+        if self.soft_breaks or self.soft_break_lists:
+            doc = m.join_paragraphs(doc, self.soft_breaks, self.soft_break_lists)
         self.doc = doc
         self.caption_tag = None  # the tag whose format defines the Caption style
         self.fonts = [DEFAULT_FONT]
